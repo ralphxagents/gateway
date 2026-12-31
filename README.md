@@ -27,3 +27,11 @@ For the private pilot, select Node 24 in Production mode. Use gateway/passenger 
 POST /analysis/status advertises support without calling OpenRouter. POST /analysis checks a signed journal and a separate short-lived intent bound to its head. The server fetches the latest public block itself. Only block statistics go to the model. The returned height and hash identify the analyzed block.
 
 Anyone can create a local identity. Origin filtering is not user authentication. The shared public quota is one attempt per grant, one per UTC minute and five per UTC day, including upstream failures. Atomic reservations persist across restarts under .usage outside the public directory. Keep this directory intact. The public endpoint checks the supplied grant at request time. Revoking in the tab cancels the browser request, but cannot recall a request already sent to the provider. Never expose the private bearer token in the browser.
+
+### Wallet Watch
+
+Run bash install-monitor.sh in the gateway directory on a Node 24 host with node:sqlite. This requests a Passenger reload, preserves existing cron entries and adds one minute polling. Check the printed entry in cPanel if shell cron is disabled. Remove only the monitor.mjs entry to disable scheduling.
+
+The public /agents endpoint is separate from the signed block reader. A browser stores a random workspace token locally. Anyone with this token can access that workspace. Do not share it. No wallet signing or private keys are needed. Use one local filesystem for all workers. Up to 12 active monitors share the server. Each workspace holds three agents. Data is purged on a worker tick seven days after expiry. AI summaries share the public budget with block analysis. One report attempt per agent.
+
+The worker checks native balance and sender nonce four blocks behind tip. It locates changed blocks by binary search and counts successful top-level value transfers with a destination. No ERC-20, internal transfers or contract creation. Checks are best effort. Busy wallets, RPC outages, reorgs or missed ticks can leave gaps, especially near expiry. View coverage using the last checked block. Alerts are in-app only.

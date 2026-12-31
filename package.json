@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node backend.test.mjs && node hosted.test.mjs && node analysis.test.mjs",
+    "test": "node backend.test.mjs && node hosted.test.mjs && node analysis.test.mjs && node monitor.test.mjs",
     "start": "node --env-file-if-exists=.env server.mjs",
     "hosted": "node --env-file-if-exists=.env hosted.mjs"
   },

@@ -7,7 +7,7 @@ function claim(path){
  try{writeFileSync(path,'',{flag:'wx',mode:0o600});return true}
  catch(e){if(e.code==='EEXIST')return false;throw e}
 }
-function reserve(dir,head){
+export function reserve(dir,head){
  const now=Date.now()
  const day=join(dir,new Date(now).toISOString().slice(0,10))
  mkdirSync(day,{recursive:true,mode:0o700})

@@ -35,11 +35,15 @@ export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_AP
  const hosted=privateToken!==undefined
  const analyze=hosted&&analysisHandler(read,run,fileURLToPath(new URL('./.usage/',import.meta.url)))
  let lastCall=0
+ let walletHandler
  let journal,session,used=0,running=false
  return http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+req.socket.localPort
  const end=(code,text)=>{res.writeHead(code,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end(text)}
  if(hosted){
+ if(req.url==="/agents"){
+  try{const mod=await import("./agents.mjs");walletHandler??=mod.agents();return await walletHandler(req,res)}catch{return end(503,"Monitor unavailable")}
+ }
  if(req.url==='/analysis'||req.url==='/analysis/status')return analyze(req,res)
  const provided=Buffer.from(req.headers.authorization||'')
  const expected=Buffer.from('Bearer '+privateToken)
