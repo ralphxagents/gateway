@@ -1,0 +1,13 @@
+{
+  "name": "ralphx-gateway",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node backend.test.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.2"
+  }
+}
