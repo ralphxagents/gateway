@@ -4,9 +4,9 @@ import {snapshot,wei} from './chain.mjs'
 import {reserve} from './analysis.mjs'
 
 export async function summarize(stats,send=fetch){
- const r=await send('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
-  headers:{Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'},
-  body:JSON.stringify({model:process.env.OPENROUTER_MODEL,max_tokens:260,messages:[
+ const r=await send(process.env.AI_CHAT_URL,{method:'POST',
+  headers:{Authorization:'Bearer '+process.env.AI_API_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify({model:process.env.AI_MODEL,max_tokens:260,messages:[
    {role:'system',content:'Summarize only these observed X Layer wallet metrics in English in at most 3 short sentences. Values in wei, 1 OKB = 10^18 wei. Distinguish balance change from successful outgoing top-level native OKB transfers. Mention threshold hits. No attribution, speculation or advice.'},
    {role:'user',content:JSON.stringify(stats)}]}),signal:AbortSignal.timeout(30000)})
  if(!r.ok)throw Error()

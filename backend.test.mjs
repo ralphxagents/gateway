@@ -3,9 +3,10 @@ import {verify,skill,hash,hex,digest} from '../ralphx/journal.mjs'
 import {slh_dsa_sha2_128s as slh} from '@noble/post-quantum/slh-dsa.js'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
+process.env.AI_CHAT_URL='https://example.invalid/chat/completions'
 let count=0
 const app=server(block=>report(block,async(url,opts)=>{
- assert.equal(url,'https://openrouter.ai/api/v1/chat/completions')
+ assert.equal(url,'https://example.invalid/chat/completions')
  assert.equal(JSON.parse(opts.body).messages.length,2)
  count++;return {ok:true,json:async()=>({choices:[{message:{content:'TEST'}}]})}
 }),()=>({height:100,transactions:3,gasUsed:1,gasLimit:10}),true)
@@ -32,5 +33,5 @@ assert.equal((await post('report')).status,403)
 assert.equal((await post('sync',old)).status,409)
 old.entries[0].event[2]='Other'
 assert.equal((await post('sync',old)).status,400)
-assert.equal(count,1);console.log('PASS backend gate, mocked OpenRouter, revoke, rollback, tamper')
+assert.equal(count,1);console.log('PASS backend gate, mocked AI service, revoke, rollback, tamper')
 }finally{app.close()}

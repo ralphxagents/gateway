@@ -20,9 +20,9 @@ export async function latest(){
  return {height:+b.number,transactions:b.transactions.length,gasUsed:+b.gasUsed,gasLimit:+b.gasLimit,hash:b.hash}
 }
 export async function report(block,send=fetch){
- const res=await send('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
- headers:{Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'},
- body:JSON.stringify({model:process.env.OPENROUTER_MODEL,max_tokens:400,messages:[
+ const res=await send(process.env.AI_CHAT_URL,{method:'POST',
+ headers:{Authorization:'Bearer '+process.env.AI_API_KEY,'Content-Type':'application/json'},
+ body:JSON.stringify({model:process.env.AI_MODEL,max_tokens:400,messages:[
  {role:'system',content:'Summarize this X Layer block in English in three concise sentences. Include height, transaction count and gas utilization. Explain limits of a single snapshot. No price advice.'},
  {role:'user',content:JSON.stringify({...block,usagePercent:+(100*block.gasUsed/block.gasLimit).toFixed(2)})}]}),signal:AbortSignal.timeout(30000)})
  if(!res.ok)throw Error()
@@ -30,8 +30,8 @@ export async function report(block,send=fetch){
  if(typeof text!=='string'||!text.trim())throw Error()
  return text
 }
-export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_API_KEY&&process.env.OPENROUTER_MODEL),privateToken){
- if(privateToken!==undefined&&(!/^[a-f0-9]{64}$/.test(privateToken)||privateToken===process.env.OPENROUTER_API_KEY))throw Error('Set a separate random 32-byte hex access token')
+export function server(run=report,read=latest,ready=!!(process.env.AI_CHAT_URL&&process.env.AI_API_KEY&&process.env.AI_MODEL),privateToken){
+ if(privateToken!==undefined&&(!/^[a-f0-9]{64}$/.test(privateToken)||privateToken===process.env.AI_API_KEY))throw Error('Set a separate random 32-byte hex access token')
  const hosted=privateToken!==undefined
  const analyze=hosted&&analysisHandler(read,run,fileURLToPath(new URL('./.usage/',import.meta.url)))
  let lastCall=0
@@ -72,7 +72,7 @@ export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_AP
  if(req.url!=='/report'||!journal)return end(403,'Belum terdaftar')
  const original=journal,s=await verify(original)
  if(s.expiry<=Date.now()||original!==journal)return end(403,'Izin tidak aktif')
- if(!ready)return end(503,'OpenRouter belum dikonfigurasi')
+ if(!ready)return end(503,'layanan AI belum dikonfigurasi')
  if(running||used>=5||(hosted&&Date.now()-lastCall<15000))return end(429,'Sedang diproses atau batas 5 panggilan tercapai')
  running=true
  try{
@@ -83,7 +83,7 @@ export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_AP
  const text=await run(block)
  if(original!==journal||s.expiry<=Date.now())return end(403,'Izin berubah')
  return end(200,'Blok '+block.height+' · '+block.transactions+' transaksi\n'+text)
- }catch{return end(502,'RPC atau OpenRouter gagal. Periksa koneksi, model, key dan saldo.')}
+ }catch{return end(502,'RPC atau layanan AI gagal. Periksa koneksi, model, key dan saldo.')}
  finally{running=false}
  }catch{return end(400,'Bukti tidak valid')}
  })

@@ -4,15 +4,17 @@ A single-user localhost server for the X Layer block summary agent.
 
 Follow the [workspace setup](https://github.com/ralphxagents/ralphx#run-the-alpha) first. Run `npm test` here to exercise registration, grant, report, revoke, rollback and tamper checks with a mock provider.
 
-For live reports, copy `.env.example` to `.env`, set your OpenRouter API key and model ID, then run `npm start`. Keep credentials on the server. Live requests can incur charges. The server reads the latest block via curl and sends block statistics to the provider.
+For live reports, copy `.env.example` to `.env`, set the HTTPS chat completions URL, API key and model ID, then run `npm start`. Keep credentials on the server. Live requests can incur charges. The server reads the latest block via RPC and sends block statistics to the provider.
 
 Use one tab at http://127.0.0.1:4173. The journal and five-request budget live in memory. Restart the server for a fresh session after reloading. Keep this service on localhost. It has no persistent account authentication or durable spending controls.
 
 ## Private hosting pilot
 
+Before upgrading an existing installation, add AI_CHAT_URL (the full trusted HTTPS URL ending in `/chat/completions`), AI_API_KEY and AI_MODEL to the private environment. Reuse your existing key and model. Keep the same RALPHX_ACCESS_TOKEN. For new installations, `bash setup.sh` creates the file without testing credentials.
+
 Use Node 24 and install the core repository alongside gateway. Run npm ci in both. Start hosted.mjs in a single process behind an HTTPS reverse proxy that forwards the Authorization header. The application listens on loopback using PORT or 4173. Keep the project outside the public document root.
 
-Set OPENROUTER_API_KEY and OPENROUTER_MODEL in the hosting environment. Generate RALPHX_ACCESS_TOKEN separately with openssl rand -hex 32 and keep it server-side. Never put these values in a browser bundle or repository.
+Set AI_CHAT_URL, AI_API_KEY and AI_MODEL in the hosting environment. Generate RALPHX_ACCESS_TOKEN separately with openssl rand -hex 32 and keep it server-side. Never put these values in a browser bundle or repository.
 
 This is a private API for a trusted server client. Browser requests with an Origin header are rejected. Send application/json POST requests with Bearer authentication. Start /session once, then send the returned session in X-Session. Send each signed journal increment to /sync before requesting /report with an empty JSON object. Sync revocations immediately. Only the latest accepted history in this process is enforced.
 
@@ -24,7 +26,7 @@ For the private pilot, select Node 24 in Production mode. Use gateway/passenger 
 
 ### Browser analysis pilot
 
-POST /analysis/status advertises support without calling OpenRouter. POST /analysis checks a signed journal and a separate short-lived intent bound to its head. The server fetches the latest public block itself. Only block statistics go to the model. The returned height and hash identify the analyzed block.
+POST /analysis/status advertises support without calling the model. POST /analysis checks a signed journal and a separate short-lived intent bound to its head. The server fetches the latest public block itself. Only block statistics go to the model. The returned height and hash identify the analyzed block.
 
 Anyone can create a local identity. Origin filtering is not user authentication. The shared public quota is one attempt per grant, one per UTC minute and five per UTC day, including upstream failures. Atomic reservations persist across restarts under .usage outside the public directory. Keep this directory intact. The public endpoint checks the supplied grant at request time. Revoking in the tab cancels the browser request, but cannot recall a request already sent to the provider. Never expose the private bearer token in the browser.
 
