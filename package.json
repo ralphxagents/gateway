@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node backend.test.mjs",
-    "start": "node --env-file-if-exists=.env server.mjs"
+    "test": "node backend.test.mjs && node hosted.test.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "hosted": "node --env-file-if-exists=.env hosted.mjs"
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.2"

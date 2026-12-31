@@ -1,11 +1,20 @@
 import http from 'node:http'
-import {randomBytes} from 'node:crypto'
+import {randomBytes,timingSafeEqual} from 'node:crypto'
 import fs from 'node:fs'
 import {verify} from '../ralphx/journal.mjs'
-import {rpc} from '../ralphx/rpc.mjs'
-export function latest(){
- if(+rpc('eth_chainId')!==196)throw Error()
- const b=rpc('eth_getBlockByNumber',['latest',false])
+async function rpc(method,params=[]){
+ const response=await fetch('https://rpc.xlayer.tech',{method:'POST',
+ headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),
+ body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})
+ if(!response.ok)throw Error()
+ const {result,error}=await response.json()
+ if(error||!result)throw Error()
+ return result
+}
+export async function latest(){
+ if(+await rpc('eth_chainId')!==196)throw Error()
+ const b=await rpc('eth_getBlockByNumber',['latest',false])
+ if(!Array.isArray(b.transactions)||!/^0x[0-9a-f]{64}$/i.test(b.hash)||!(+b.gasLimit>0)||!(+b.gasUsed>=0&&+b.gasUsed<=+b.gasLimit)||!Number.isSafeInteger(+b.number))throw Error()
  return {height:+b.number,transactions:b.transactions.length,gasUsed:+b.gasUsed,gasLimit:+b.gasLimit,hash:b.hash}
 }
 export async function report(block,send=fetch){
@@ -19,16 +28,24 @@ export async function report(block,send=fetch){
  if(typeof text!=='string'||!text.trim())throw Error()
  return text
 }
-export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_API_KEY&&process.env.OPENROUTER_MODEL)){
+export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_API_KEY&&process.env.OPENROUTER_MODEL),privateToken){
+ if(privateToken!==undefined&&(!/^[a-f0-9]{64}$/.test(privateToken)||privateToken===process.env.OPENROUTER_API_KEY))throw Error('Set a separate random 32-byte hex access token')
+ const hosted=privateToken!==undefined
+ let lastCall=0
  let journal,session,used=0,running=false
  return http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+req.socket.localPort
  const end=(code,text)=>{res.writeHead(code,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end(text)}
- if(req.headers.host!==host)return end(403,'Local only')
- if(req.method==='GET'&&req.url==='/'){
+ if(hosted){
+ const provided=Buffer.from(req.headers.authorization||'')
+ const expected=Buffer.from('Bearer '+privateToken)
+ if(provided.length!==expected.length||!timingSafeEqual(provided,expected))return end(401,'Unauthorized')
+ if(req.headers.origin)return end(403,'Server clients only')
+ }else if(req.headers.host!==host)return end(403,'Local only')
+ if(!hosted&&req.method==='GET'&&req.url==='/'){
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY','Cache-Control':'no-store'})
  return res.end(fs.readFileSync('../app/RalphX.html'))}
- if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')return end(403,'Origin ditolak')
+ if(req.method!=='POST'||(!hosted&&req.headers.origin!=='http://'+host)||req.headers['content-type']!=='application/json')return end(403,'Origin ditolak')
  if(req.url==='/session'){
  if(session)return end(409,'Sesi aktif. Restart server untuk sesi baru.')
  session=randomBytes(32).toString('hex');return end(200,JSON.stringify({session,ready}))}
@@ -48,11 +65,12 @@ export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_AP
  const original=journal,s=await verify(original)
  if(s.expiry<=Date.now()||original!==journal)return end(403,'Izin tidak aktif')
  if(!ready)return end(503,'OpenRouter belum dikonfigurasi')
- if(running||used>=5)return end(429,'Sedang diproses atau batas 5 panggilan tercapai')
+ if(running||used>=5||(hosted&&Date.now()-lastCall<15000))return end(429,'Sedang diproses atau batas 5 panggilan tercapai')
  running=true
  try{
- const block=read()
+ const block=await read()
  if(s.expiry<=Date.now()||original!==journal)return end(403,'Izin berubah')
+ lastCall=Date.now()
  used++
  const text=await run(block)
  if(original!==journal||s.expiry<=Date.now())return end(403,'Izin berubah')

@@ -7,3 +7,13 @@ Follow the [workspace setup](https://github.com/ralphxagents/ralphx#run-the-alph
 For live reports, copy `.env.example` to `.env`, set your OpenRouter API key and model ID, then run `npm start`. Keep credentials on the server. Live requests can incur charges. The server reads the latest block via curl and sends block statistics to the provider.
 
 Use one tab at http://127.0.0.1:4173. The journal and five-request budget live in memory. Restart the server for a fresh session after reloading. Keep this service on localhost. It has no persistent account authentication or durable spending controls.
+
+## Private hosting pilot
+
+Use Node 24 and install the core repository alongside gateway. Run npm ci in both. Start hosted.mjs in a single process behind an HTTPS reverse proxy that forwards the Authorization header. The application listens on loopback using PORT or 4173. Keep the project outside the public document root.
+
+Set OPENROUTER_API_KEY and OPENROUTER_MODEL in the hosting environment. Generate RALPHX_ACCESS_TOKEN separately with openssl rand -hex 32 and keep it server-side. Never put these values in a browser bundle or repository.
+
+This is a private API for a trusted server client. Browser requests with an Origin header are rejected. Send application/json POST requests with Bearer authentication. Start /session once, then send the returned session in X-Session. Send each signed journal increment to /sync before requesting /report with an empty JSON object. Sync revocations immediately. Only the latest accepted history in this process is enforced.
+
+One session per process. Restarting loses all history and resets the five-call quota. Calls are spaced at least 15 seconds apart. These controls do not enforce a monetary budget. A request already sent to the provider can incur charges even if access is revoked before its response arrives. Keep the public AI feature disabled until durable session management is available.
