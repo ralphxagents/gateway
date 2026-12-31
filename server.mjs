@@ -1,3 +1,5 @@
+import {analysisHandler} from "./analysis.mjs"
+import {fileURLToPath} from "node:url"
 import http from 'node:http'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
 import fs from 'node:fs'
@@ -21,7 +23,7 @@ export async function report(block,send=fetch){
  const res=await send('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
  headers:{Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json'},
  body:JSON.stringify({model:process.env.OPENROUTER_MODEL,max_tokens:400,messages:[
- {role:'system',content:'Summarize this X Layer block in Indonesian in three concise sentences. Include height, transaction count and gas utilization. Explain limits of a single snapshot. No price advice.'},
+ {role:'system',content:'Summarize this X Layer block in English in three concise sentences. Include height, transaction count and gas utilization. Explain limits of a single snapshot. No price advice.'},
  {role:'user',content:JSON.stringify({...block,usagePercent:+(100*block.gasUsed/block.gasLimit).toFixed(2)})}]}),signal:AbortSignal.timeout(30000)})
  if(!res.ok)throw Error()
  const text=(await res.json()).choices?.[0]?.message?.content
@@ -31,12 +33,14 @@ export async function report(block,send=fetch){
 export function server(run=report,read=latest,ready=!!(process.env.OPENROUTER_API_KEY&&process.env.OPENROUTER_MODEL),privateToken){
  if(privateToken!==undefined&&(!/^[a-f0-9]{64}$/.test(privateToken)||privateToken===process.env.OPENROUTER_API_KEY))throw Error('Set a separate random 32-byte hex access token')
  const hosted=privateToken!==undefined
+ const analyze=hosted&&analysisHandler(read,run,fileURLToPath(new URL('./.usage/',import.meta.url)))
  let lastCall=0
  let journal,session,used=0,running=false
  return http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+req.socket.localPort
  const end=(code,text)=>{res.writeHead(code,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});res.end(text)}
  if(hosted){
+ if(req.url==='/analysis'||req.url==='/analysis/status')return analyze(req,res)
  const provided=Buffer.from(req.headers.authorization||'')
  const expected=Buffer.from('Bearer '+privateToken)
  if(provided.length!==expected.length||!timingSafeEqual(provided,expected))return end(401,'Unauthorized')
