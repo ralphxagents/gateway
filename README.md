@@ -17,3 +17,7 @@ Set OPENROUTER_API_KEY and OPENROUTER_MODEL in the hosting environment. Generate
 This is a private API for a trusted server client. Browser requests with an Origin header are rejected. Send application/json POST requests with Bearer authentication. Start /session once, then send the returned session in X-Session. Send each signed journal increment to /sync before requesting /report with an empty JSON object. Sync revocations immediately. Only the latest accepted history in this process is enforced.
 
 One session per process. Restarting loses all history and resets the five-call quota. Calls are spaced at least 15 seconds apart. These controls do not enforce a monetary budget. A request already sent to the provider can incur charges even if access is revoked before its response arrives. Keep the public AI feature disabled until durable session management is available.
+
+### cPanel Passenger
+
+For the private pilot, select Node 24 in Production mode. Use gateway/passenger as application root and app.cjs as startup file. Map only the API subdomain. Keep gateway/.env outside the document root. Install dependencies in gateway and the sibling ralphx repository, not in passenger. An unauthenticated request returns 401. This confirms the private access gate, not an inference call.
